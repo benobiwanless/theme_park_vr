@@ -1,24 +1,26 @@
-# Park Atlas — Magic Kingdom LiDAR Edition
+# Walkable Disney — Main Street Edition (V3)
 
-## Update your GitHub Pages site
-Replace the existing index.html at your repository root with the index.html in this ZIP. The HTML is self-contained. It embeds the map, terrain, survey heights, roof meshes, aerial image and Three.js; no additional dependencies, map service, or API key is necessary. The data/ file is an optional standalone copy of the embedded geographic dataset for future development.
+An unofficial geographic walking prototype for Magic Kingdom, using the existing OpenStreetMap footprints and public paths, USGS survey-derived terrain and building heights, and USDA 2025 aerial photography. The initial view starts on Main Street with the camera facing north. Main Street has a new original architectural treatment; the remainder of the park retains the previous coarse LiDAR-based representation.
 
-## Features
-- Walk at measured bare-earth ground elevations. Current OSM geometry controls building footprints, footpaths, water, gardens and geographic labels.
-- Map | Aerial | LiDAR Heights: switch between current OSM vector geometry, May 2025 aerial imagery, and survey-support overlay. In survey mode, click on a building to inspect height/source and choose Walk Nearby.
-- 3D button: overhead survey view. Drag to orbit, scroll or use +/- to zoom. Click again to return to walking.
-- Desktop: WASD/arrow keys to walk, drag to look, Shift to run. Mobile: separate move/look joysticks.
-- Day/golden hour/night, full-screen and map expansion.
+## Run locally
+Open index.html in Chrome, Edge, Firefox or Safari with WebGL2 enabled. The data, photos, renderer and application are embedded, so no map service, API key or network fetch is required. Hardware acceleration is recommended.
 
-## Data snapshot
-- OpenStreetMap contributors, current downloaded map on 27 Dec 2026, ODbL. 332 building footprints, 584 path/road ways, 107 pedestrian plazas, 680 green areas, 32 water features, 18 railway ways, 1,048 mapped tree points.
-- USGS 3DEP bare-earth DEM, retrieved 27 Dec 2026 from the 3DEP elevation ImageServer, nominal ~1 m input raster sampled into a 2.5 m grid. Ground elevations 22.08–47.58 m across the dataset, relative scene origin 22 m. Survey model covers expanded Magic Kingdom area, including Space Mountain and TRON footprints. At any outer raster edge the closest raster cell is used.
-- USGS QL1 project FL_Peninsular_FDEM_Orange_2018: 4 Dec 2018 to 12 Apr 2019. 177 Entwine Point Tiles at depths 0–9, 6,681,733 filtered/cropped returns.
-- 294 building footprints have survey-supported approximate height; 156 have coarse (4 m interior sampling) triangulated roof surfaces. 38 use an OSM height or generic estimate instead, including 14 survey/OSM conflicts. Height is generally upper quartile of elevated returns inside footprint, not guaranteed peak height. 954 mapped trees have estimated heights; 463 further canopy proxies were inferred from LiDAR peaks and aerial vegetation color. These are approximate canopy positions, not exact trunks.
-- USDA NAIP aerial center tile m_2808136_sw_17_030_20250517 (17 May 2025), georeferenced export, aligned to the map extent and resampled to a 1900 × 1800 JPG. Photo predates new development in some areas; vector map is newer.
-- Three.js r170 MIT license.
+## Deploy to GitHub Pages
+1. Back up your current site or commit the existing files first.
+2. Extract this ZIP.
+3. Upload index.html to the same folder that GitHub Pages is publishing (usually the repository root or /docs). Replace the old index.html.
+4. Commit the change. Refresh the published page once deployment finishes.
+5. If the older version still appears, hard-refresh or use a private browser tab.
 
-## Limitations
-This is a geographic visualization, not an official park model. The earlier survey and aerial photo may not reflect new rides, construction, vegetation changes or updated roads. Heights are estimates inferred from classified and unclassified laser returns; roof meshes are coarse and may contain mismatches. Building facades, some heights, landscaping and furniture are original generic procedural representations. Bridges and collisions are approximate. No protected proprietary game models or textures from third-party park sites are included. Magic Kingdom is the initial park; additional parks require their own OSM, DEM, LiDAR and aerial extracts.
+## Navigation
+- Opens straight into walking view; WASD or arrow keys to move, drag to turn, Shift to run.
+- Mobile controls use the paired on-screen joysticks.
+- Default aerial panel is centered on Main Street. Select Map for vector map or LiDAR heights for survey coverage.
+- Map expands to the whole available view. Pan, zoom, fit or follow the walking marker.
+- Click a map location to jump to a nearby mapped walking path, or select a named area.
+- 3D opens the orbit mode. Daytime cycles lighting. View toggles the map sidebar.
+- If WebGL is unavailable, the embedded geographic map remains accessible through Map.
 
-See DATA-SOURCES.md for provenance and attribution.
+## Important limitations
+This is a geographic preview, not a digital twin. Main Street facades, street furniture, pavement, tree appearance and architecture are approximations created for this project, not exact reproductions. Building elevations are survey estimates from 2018–2019; aerial imagery is 2025 and mapped data was previously collected 27 December 2026. Roof meshes remain coarse. No third-party architectural drawings or copyrighted game assets are embedded. No direct GitHub deployment has been performed.
+See DATA-SOURCES.md for attribution and data sources.

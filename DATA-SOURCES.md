@@ -20,3 +20,6 @@ Georeferenced export extent: [-81.5871, 28.4133, -81.5747, 28.4236], EPSG:4326, 
 NAIP imagery is public domain: https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip
 
 The embedded derived dataset combines OSM geometry with public survey estimates and public aerial imagery, with the OSM-derived database under ODbL and original federal data retaining its public-domain status. Source dates differ. No art or source code from Walkable Worlds or MyOrlandoPlanner was used.
+
+## Main Street Edition
+The prior embedded OSM, LiDAR and USDA NAIP data were preserved. The Main Street facades, storefronts, trim, awnings, street surfacing, lights and canopy detail use original parametric geometry and procedural materials. They are illustrative, not verified architectural replicas. The Imgur and Flickr drawings suggested areas for improvement; no drawing, texture, image, artwork or code from those sites was copied or included. The imagery and survey dates remain unchanged.
