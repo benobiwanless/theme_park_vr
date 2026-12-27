@@ -23,3 +23,6 @@ The embedded derived dataset combines OSM geometry with public survey estimates 
 
 ## Main Street Edition
 The prior embedded OSM, LiDAR and USDA NAIP data were preserved. The Main Street facades, storefronts, trim, awnings, street surfacing, lights and canopy detail use original parametric geometry and procedural materials. They are illustrative, not verified architectural replicas. The Imgur and Flickr drawings suggested areas for improvement; no drawing, texture, image, artwork or code from those sites was copied or included. The imagery and survey dates remain unchanged.
+
+## Street View edition
+The default photographic view is the official Google Maps "Embed a map" iframe generated from the user's supplied share link, https://maps.app.goo.gl/6hB1m1vhYDpk2YRR7 . The panorama is identified by Google as February 2016, at latitude 28.41705454641238, longitude -81.58117968748786. Google provides imagery and attribution inside the frame; imagery has not been copied, downloaded, repackaged, or transformed. The supplemental map location indicates the launch panorama only, not the visitor's live position within the Google iframe. Google controls panorama navigation and availability. Google Maps terms: https://developers.google.com/maps/terms .
