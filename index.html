@@ -92,7 +92,7 @@
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       scene.environmentIntensity = 0.45;
 
-      scene.add(new THREE.HemisphereLight(0xdceeff, 0x5c4f42, 0.85));
+      scene.add(new THREE.HemisphereLight(0xdceeff, 0x5c4f42, 0.9));
       const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
       sunLight.position.set(160, 280, 120);
       scene.add(sunLight);
@@ -105,7 +105,6 @@
       const allMeshes = [];
       const downRay = new THREE.Raycaster();
 
-      // Relative offsets from the Central Hub of your Blosm import
       const LAND_OFFSETS = [
         { name: 'Main Street', dx: 0, dz: 145, yaw: 0 },
         { name: 'Central Hub', dx: 0, dz: 25, yaw: 0 },
@@ -116,14 +115,14 @@
       ];
 
       function snapToGround(x, z) {
-        if (allMeshes.length === 0) return 2.0;
+        if (allMeshes.length === 0) return 5.0;
         downRay.set(new THREE.Vector3(x, parkMaxY + 80, z), new THREE.Vector3(0, -1, 0));
         const hits = downRay.intersectObjects(allMeshes, false);
-        // Pick lowest hit near ground level so we don't spawn on top of a roof
+        // hits[0] is the highest (top) surface below the sky ray
         if (hits.length > 0) {
-          return hits[hits.length - 1].point.y + 1.75;
+          return hits[0].point.y + 1.8;
         }
-        return 2.0;
+        return 5.0;
       }
 
       function goToSpot(index) {
@@ -199,6 +198,10 @@
           model.traverse((child) => {
             if (child.isMesh) {
               child.frustumCulled = true;
+              if (child.material) {
+                child.material.side = THREE.DoubleSide;
+                child.material.needsUpdate = true;
+              }
               allMeshes.push(child);
             }
           });
@@ -265,7 +268,7 @@
             downRay.far = 20.0;
             const hits = downRay.intersectObjects(allMeshes, false);
             if (hits.length > 0) {
-              const targetY = hits[0].point.y + 1.75;
+              const targetY = hits[0].point.y + 1.8;
               camera.position.y += (targetY - camera.position.y) * 0.35;
             }
           }
