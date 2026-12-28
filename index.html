@@ -15,7 +15,7 @@
     #status { margin-top: 16px; color: #7ef29d; font-weight: 600; font-size: 0.95rem; }
     #nav {
       position: fixed; top: 14px; right: 14px; display: flex; gap: 8px; flex-wrap: wrap;
-      z-index: 15; max-width: 90vw;
+      z-index: 15; max-width: 92vw;
     }
     .nav-btn {
       background: rgba(15, 23, 36, 0.82); color: #fff; border: 1px solid rgba(255,255,255,0.22);
@@ -45,17 +45,18 @@
 <body>
   <div id="overlay">
     <h1>Walk the Magic</h1>
-    <p>Click anywhere to enter Main Street, U.S.A.</p>
-    <small>WASD = Walk | Shift = Run | Mouse = Look | G = Fly/Walk | L = Toggle Shadows | 1–5 = Jump</small>
+    <p>Click anywhere to enter the park</p>
+    <small>WASD = Walk | Shift = Sprint | Mouse = Look | G = Toggle Fly/Walk | R/F = Up/Down | 1–6 = Jump</small>
     <div id="status">Loading 3D engine...</div>
   </div>
 
   <div id="nav">
-    <button class="nav-btn" data-spot="0">1. Town Square</button>
-    <button class="nav-btn" data-spot="1">2. Mid Main Street</button>
-    <button class="nav-btn" data-spot="2">3. Central Hub</button>
-    <button class="nav-btn" data-spot="3">4. Cinderella Castle</button>
-    <button class="nav-btn" data-spot="4">5. Park Overview</button>
+    <button class="nav-btn" data-spot="0">1. Main Street</button>
+    <button class="nav-btn" data-spot="1">2. Central Hub</button>
+    <button class="nav-btn" data-spot="2">3. Adventureland</button>
+    <button class="nav-btn" data-spot="3">4. Frontierland</button>
+    <button class="nav-btn" data-spot="4">5. Fantasyland</button>
+    <button class="nav-btn" data-spot="5">6. Tomorrowland</button>
   </div>
 
   <div id="hud">Loading park...</div>
@@ -64,14 +65,6 @@
     const statusEl = document.getElementById('status');
     const overlay = document.getElementById('overlay');
     const hud = document.getElementById('hud');
-
-    const SPOTS = [
-      { name: 'Town Square', pos: [1.2, 14.5, 182.0], yaw: 0, pitch: 0.02, fly: false },
-      { name: 'Mid Main Street', pos: [1.2, 15.2, 105.0], yaw: 0, pitch: 0.03, fly: false },
-      { name: 'Central Hub', pos: [1.5, 15.4, 22.0], yaw: 0, pitch: 0.05, fly: false },
-      { name: 'Cinderella Castle', pos: [2.5, 15.6, -68.0], yaw: 0, pitch: 0.12, fly: false },
-      { name: 'Park Overview', pos: [0.0, 140.0, 260.0], yaw: 0, pitch: -0.42, fly: true }
-    ];
 
     try {
       const THREE = await import('three');
@@ -82,54 +75,67 @@
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec5e6);
-      scene.fog = new THREE.FogExp2(0x9ec5e6, 0.0006);
+      scene.fog = new THREE.FogExp2(0x9ec5e6, 0.00055);
 
-      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 2200);
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 2500);
       camera.rotation.order = 'YXZ';
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(1); // Locked 1x pixel ratio for smooth 60 FPS on laptops
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMappingExposure = 1.1;
       document.body.appendChild(renderer.domElement);
 
-      // Balanced studio/sky fill so shadowed facades keep depth instead of washing out
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.35;
+      scene.environmentIntensity = 0.45;
 
-      const hemiLight = new THREE.HemisphereLight(0xdceeff, 0x5c4f42, 0.75);
-      scene.add(hemiLight);
-
-      const sunLight = new THREE.DirectionalLight(0xfff3de, 2.6);
-      sunLight.position.set(140, 260, 110);
-      sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(2048, 2048);
-      sunLight.shadow.camera.near = 20;
-      sunLight.shadow.camera.far = 900;
-      const d = 260;
-      sunLight.shadow.camera.left = -d;
-      sunLight.shadow.camera.right = d;
-      sunLight.shadow.camera.top = d;
-      sunLight.shadow.camera.bottom = -d;
-      sunLight.shadow.bias = -0.0004;
+      scene.add(new THREE.HemisphereLight(0xdceeff, 0x5c4f42, 0.85));
+      const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
+      sunLight.position.set(160, 280, 120);
       scene.add(sunLight);
 
       const controls = new PointerLockControls(camera, document.body);
       let entered = false;
       let flyMode = false;
+      let parkCenter = new THREE.Vector3();
+      let parkMaxY = 50;
+      const allMeshes = [];
+      const downRay = new THREE.Raycaster();
+
+      // Relative offsets from the Central Hub of your Blosm import
+      const LAND_OFFSETS = [
+        { name: 'Main Street', dx: 0, dz: 145, yaw: 0 },
+        { name: 'Central Hub', dx: 0, dz: 25, yaw: 0 },
+        { name: 'Adventureland', dx: -135, dz: 15, yaw: 1.4 },
+        { name: 'Frontierland', dx: -210, dz: -85, yaw: 1.2 },
+        { name: 'Fantasyland', dx: 15, dz: -155, yaw: 3.14 },
+        { name: 'Tomorrowland', dx: 155, dz: -25, yaw: -1.5 }
+      ];
+
+      function snapToGround(x, z) {
+        if (allMeshes.length === 0) return 2.0;
+        downRay.set(new THREE.Vector3(x, parkMaxY + 80, z), new THREE.Vector3(0, -1, 0));
+        const hits = downRay.intersectObjects(allMeshes, false);
+        // Pick lowest hit near ground level so we don't spawn on top of a roof
+        if (hits.length > 0) {
+          return hits[hits.length - 1].point.y + 1.75;
+        }
+        return 2.0;
+      }
 
       function goToSpot(index) {
-        const s = SPOTS[index];
+        const s = LAND_OFFSETS[index];
         if (!s) return;
-        flyMode = s.fly;
-        camera.position.set(s.pos[0], s.pos[1], s.pos[2]);
+        flyMode = false;
+        const tx = parkCenter.x + s.dx;
+        const tz = parkCenter.z + s.dz;
+        const ty = snapToGround(tx, tz);
+        camera.position.set(tx, ty, tz);
         camera.rotation.order = 'YXZ';
-        camera.rotation.set(s.pitch, s.yaw, 0);
+        camera.rotation.set(0.03, s.yaw, 0);
       }
 
       document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -174,12 +180,7 @@
         if (e.code === 'Space') e.preventDefault();
         keys[e.code] = true;
         if (e.code === 'KeyG') flyMode = !flyMode;
-        if (e.code === 'KeyL') {
-          renderer.shadowMap.enabled = !renderer.shadowMap.enabled;
-          sunLight.castShadow = renderer.shadowMap.enabled;
-          scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
-        }
-        if (e.code >= 'Digit1' && e.code <= 'Digit5') {
+        if (e.code >= 'Digit1' && e.code <= 'Digit6') {
           goToSpot(Number(e.code.replace('Digit', '')) - 1);
         }
       });
@@ -190,53 +191,26 @@
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
 
-      // Only raycast against ground & hero meshes so frame rate stays fast
-      const groundMeshes = [];
-      const wallMeshes = [];
-
       statusEl.textContent = 'Downloading walkable_disney.glb...';
       loader.load(
         './walkable_disney.glb',
         (gltf) => {
-          const targetScene = gltf.scenes.find((s) => s.name.includes('03')) || gltf.scene;
-
-          targetScene.traverse((child) => {
-            if (child.name === 'Collision_Floor') {
-              child.visible = false;
-              return;
-            }
+          const model = gltf.scene;
+          model.traverse((child) => {
             if (child.isMesh) {
               child.frustumCulled = true;
-              const n = child.name.toLowerCase();
-              const isHero = !n.startsWith('mapped building');
-
-              // Cast shadows only from hero architecture & trees for sharp performance
-              child.castShadow = isHero;
-              child.receiveShadow = true;
-
-              if (child.material) {
-                // Single-sided rendering cuts GPU work in half
-                child.material.side = THREE.FrontSide;
-                child.material.needsUpdate = true;
-              }
-
-              if (n.includes('usgs') || n.includes('asphalt') || n.includes('sidewalk') ||
-                  n.includes('pavement') || n.includes('footpath') || n.includes('road') ||
-                  n.includes('plaza') || n.includes('castle') || n.includes('grass')) {
-                groundMeshes.push(child);
-              }
-              if (isHero && (n.includes('wall') || n.includes('storefront') || n.includes('castle') ||
-                  n.includes('cream') || n.includes('brick') || n.includes('ivory') || n.includes('slate'))) {
-                wallMeshes.push(child);
-              }
+              allMeshes.push(child);
             }
           });
+          scene.add(model);
+          model.updateMatrixWorld(true);
 
-          scene.add(targetScene);
-          targetScene.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          box.getCenter(parkCenter);
+          parkMaxY = box.max.y;
 
           goToSpot(0);
-          statusEl.textContent = 'Ready! Click anywhere to walk Main Street.';
+          statusEl.textContent = 'Ready! Click anywhere to walk the park.';
         },
         (xhr) => {
           if (xhr.total) {
@@ -253,16 +227,23 @@
         }
       );
 
-      const downRay = new THREE.Raycaster();
-      const wallRay = new THREE.Raycaster();
       const clock = new THREE.Clock();
-      let frameCount = 0;
+      let fpsFrames = 0;
+      let fpsTime = 0;
+      let currentFps = 60;
 
       function animate() {
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.1);
-        const speed = keys['ShiftLeft'] ? 22.0 : 7.5;
-        frameCount++;
+        const speed = keys['ShiftLeft'] ? 32.0 : 12.0;
+
+        fpsFrames++;
+        fpsTime += delta;
+        if (fpsTime >= 0.5) {
+          currentFps = Math.round(fpsFrames / fpsTime);
+          fpsFrames = 0;
+          fpsTime = 0;
+        }
 
         camera.rotation.order = 'YXZ';
         camera.rotation.z = 0;
@@ -276,38 +257,21 @@
           if (keys['KeyA'] || keys['ArrowLeft']) controls.moveRight(-speed * delta);
           if (keys['KeyD'] || keys['ArrowRight']) controls.moveRight(speed * delta);
 
-          const moved = (camera.position.x !== prevX || camera.position.z !== prevZ);
-
           if (flyMode) {
             if (keys['KeyR'] || keys['Space']) camera.position.y += speed * delta;
             if (keys['KeyF']) camera.position.y -= speed * delta;
-          } else if (moved && groundMeshes.length > 0) {
-            const moveVec = new THREE.Vector3(camera.position.x - prevX, 0, camera.position.z - prevZ);
-            const dist = moveVec.length();
-            if (dist > 0.001 && wallMeshes.length > 0) {
-              wallRay.set(new THREE.Vector3(prevX, camera.position.y - 0.5, prevZ), moveVec.normalize());
-              wallRay.far = dist + 0.55;
-              const wallHits = wallRay.intersectObjects(wallMeshes, false);
-              if (wallHits.length > 0) {
-                camera.position.x = prevX;
-                camera.position.z = prevZ;
-              }
-            }
-
-            // Only run ground raycast when moving
-            downRay.set(new THREE.Vector3(camera.position.x, camera.position.y + 3.0, camera.position.z), new THREE.Vector3(0, -1, 0));
-            downRay.far = 15.0;
-            const groundHits = downRay.intersectObjects(groundMeshes, false);
-            if (groundHits.length > 0) {
-              const targetY = groundHits[0].point.y + 1.75;
+          } else if ((camera.position.x !== prevX || camera.position.z !== prevZ) && allMeshes.length > 0) {
+            downRay.set(new THREE.Vector3(camera.position.x, camera.position.y + 4.0, camera.position.z), new THREE.Vector3(0, -1, 0));
+            downRay.far = 20.0;
+            const hits = downRay.intersectObjects(allMeshes, false);
+            if (hits.length > 0) {
+              const targetY = hits[0].point.y + 1.75;
               camera.position.y += (targetY - camera.position.y) * 0.35;
             }
           }
         }
 
-        if (frameCount % 6 === 0) {
-          hud.textContent = `Mode: ${flyMode ? 'FLY (R/F)' : 'WALK'} [G] | Shadows [L] | Pos: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
-        }
+        hud.textContent = `${currentFps} FPS | Mode: ${flyMode ? 'FLY (R/F)' : 'WALK'} [G] | Pos: ${camera.position.x.toFixed(0)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(0)}`;
         renderer.render(scene, camera);
       }
       animate();
