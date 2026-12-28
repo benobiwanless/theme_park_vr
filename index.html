@@ -13,6 +13,19 @@
     #overlay h1 { margin-bottom: 8px; font-size: 2.5rem; }
     #status { margin-top: 16px; color: #90ee90; font-weight: bold; max-width: 600px; }
   </style>
+  <script>
+    // Dynamically inject the importmap before any module script runs
+    const cdn = 'https://' + 'cdn.jsdelivr.' + 'net/npm/three@0.170.0';
+    const im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({
+      imports: {
+        "three": cdn + "/build/three.module.js",
+        "three/addons/": cdn + "/examples/jsm/"
+      }
+    });
+    document.head.appendChild(im);
+  </script>
 </head>
 <body>
   <div id="overlay">
@@ -26,15 +39,11 @@
     const statusEl = document.getElementById('status');
     const overlay = document.getElementById('overlay');
 
-    // Assemble full CDN paths dynamically so they are never truncated
-    const host = 'cdn.jsdelivr.' + 'net';
-    const base = 'https://' + host + '/npm/three@0.170.0';
-
     try {
-      const THREE = await import(base + '/build/three.module.js');
-      const { GLTFLoader } = await import(base + '/examples/jsm/loaders/GLTFLoader.js');
-      const { DRACOLoader } = await import(base + '/examples/jsm/loaders/DRACOLoader.js');
-      const { PointerLockControls } = await import(base + '/examples/jsm/controls/PointerLockControls.js');
+      const THREE = await import('three');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+      const { PointerLockControls } = await import('three/addons/controls/PointerLockControls.js');
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87ceeb);
@@ -82,7 +91,7 @@
       window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = false; });
 
       const dracoLoader = new DRACOLoader();
-      dracoLoader.setDecoderPath(base + '/examples/jsm/libs/draco/');
+      dracoLoader.setDecoderPath('https://' + 'cdn.jsdelivr.' + 'net/npm/three@0.170.0/examples/jsm/libs/draco/');
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
 
