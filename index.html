@@ -35,7 +35,7 @@
   <div id="overlay">
     <h1>Walk the Magic</h1>
     <p>Click anywhere to enter the park</p>
-    <small>WASD = Walk | Space/Shift = Up/Down | Mouse/Drag = Look | ESC = Pause</small>
+    <small>WASD = Walk | Shift = Sprint | E/Q = Up/Down | R = Level Camera | ESC = Pause</small>
     <div id="status">Loading 3D engine...</div>
   </div>
   <div id="hud">Loading coordinates...</div>
@@ -53,32 +53,36 @@
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87ceeb);
-      scene.fog = new THREE.FogExp2(0x87ceeb, 0.0006);
+      scene.fog = new THREE.FogExp2(0x87ceeb, 0.0005);
 
-      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 5000);
-      camera.position.set(0, 25, 80);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
+      camera.rotation.order = 'YXZ'; // Prevents any horizon tilt
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.35;
+      renderer.toneMappingExposure = 1.25;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       document.body.appendChild(renderer.domElement);
 
-      // Strong bright daylight lighting
-      const ambient = new THREE.AmbientLight(0xffffff, 1.4);
-      scene.add(ambient);
-
-      const hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x8a7967, 1.5);
+      // Sun & Sky lighting with shadows for depth
+      const hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x7a6a58, 1.3);
       scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfff8eb, 2.5);
-      dirLight.position.set(150, 300, 150);
+      const dirLight = new THREE.DirectionalLight(0xfff6e5, 2.4);
+      dirLight.position.set(180, 320, 140);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      dirLight.shadow.camera.near = 10;
+      dirLight.shadow.camera.far = 1200;
+      const d = 450;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
       scene.add(dirLight);
-
-      const backLight = new THREE.DirectionalLight(0xdbeeff, 1.0);
-      backLight.position.set(-150, 200, -150);
-      scene.add(backLight);
 
       const controls = new PointerLockControls(camera, document.body);
       let entered = false;
@@ -86,6 +90,7 @@
       overlay.addEventListener('click', () => {
         entered = true;
         overlay.style.display = 'none';
+        camera.rotation.z = 0;
         try { controls.lock(); } catch (e) {}
       });
 
@@ -102,11 +107,19 @@
           camera.rotation.order = 'YXZ';
           camera.rotation.y -= e.movementX * 0.003;
           camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x - e.movementY * 0.003));
+          camera.rotation.z = 0;
         }
       });
 
       const keys = {};
-      window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'KeyR') {
+          camera.rotation.order = 'YXZ';
+          camera.rotation.x = 0;
+          camera.rotation.z = 0;
+        }
+      });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
       const dracoLoader = new DRACOLoader();
@@ -120,26 +133,26 @@
         (gltf) => {
           const model = gltf.scene;
 
-          // Hide the blank placeholder Collision_Floor plane so your real terrain shows
           model.traverse((child) => {
             if (child.name === 'Collision_Floor') {
               child.visible = false;
             }
-            if (child.isMesh && child.material) {
-              child.material.side = THREE.DoubleSide;
-              child.material.needsUpdate = true;
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              if (child.material) {
+                child.material.side = THREE.DoubleSide;
+                child.material.needsUpdate = true;
+              }
             }
           });
 
           scene.add(model);
 
-          // Auto-calculate park bounds so we spawn overlooking the scene
-          const box = new THREE.Box3().setFromObject(model);
-          const center = box.getCenter(new THREE.Vector3());
-          const size = box.getSize(new THREE.Vector3());
-
-          camera.position.set(center.x, box.min.y + 15, box.max.z * 0.6);
-          camera.lookAt(center.x, box.min.y + 5, center.z);
+          // Spawn at street level on Main Street facing North toward Cinderella Castle
+          camera.position.set(-5.0, 2.2, -320.0);
+          camera.rotation.order = 'YXZ';
+          camera.rotation.set(0, 0, 0);
 
           statusEl.textContent = 'Ready! Click anywhere to walk.';
         },
@@ -162,7 +175,11 @@
       function animate() {
         requestAnimationFrame(animate);
         const delta = clock.getDelta();
-        const speed = keys['ShiftLeft'] ? 45.0 : 18.0;
+        const speed = keys['ShiftLeft'] ? 35.0 : 12.0;
+
+        // Keep horizon strictly level every frame
+        camera.rotation.order = 'YXZ';
+        camera.rotation.z = 0;
 
         if (entered || controls.isLocked) {
           if (keys['KeyW'] || keys['ArrowUp']) controls.moveForward(speed * delta);
@@ -173,7 +190,7 @@
           if (keys['KeyQ'] || keys['KeyC']) camera.position.y -= speed * delta;
         }
 
-        hud.textContent = `Pos: X=${camera.position.x.toFixed(1)}, Y=${camera.position.y.toFixed(1)}, Z=${camera.position.z.toFixed(1)} | Hold Shift to sprint | E/Q = Up/Down`;
+        hud.textContent = `Pos: X=${camera.position.x.toFixed(1)}, Y=${camera.position.y.toFixed(1)}, Z=${camera.position.z.toFixed(1)} | Shift = Sprint | E/Q = Up/Down | R = Level`;
         renderer.render(scene, camera);
       }
       animate();
