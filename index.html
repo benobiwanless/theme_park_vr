@@ -18,13 +18,13 @@
       z-index: 15; max-width: 90vw;
     }
     .nav-btn {
-      background: rgba(15, 23, 36, 0.8); color: #fff; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 36, 0.82); color: #fff; border: 1px solid rgba(255,255,255,0.22);
       padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
       backdrop-filter: blur(6px); transition: background 0.15s;
     }
     .nav-btn:hover { background: rgba(45, 95, 180, 0.9); }
     #hud {
-      position: fixed; bottom: 12px; left: 12px; background: rgba(15, 23, 36, 0.78);
+      position: fixed; bottom: 12px; left: 12px; background: rgba(15, 23, 36, 0.8);
       color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 12px;
       pointer-events: none; z-index: 15; font-family: monospace;
     }
@@ -46,7 +46,7 @@
   <div id="overlay">
     <h1>Walk the Magic</h1>
     <p>Click anywhere to enter Main Street, U.S.A.</p>
-    <small>WASD = Walk | Shift = Run | Mouse = Look | G = Toggle Fly/Walk | 1–5 = Teleport | ESC = Menu</small>
+    <small>WASD = Walk | Shift = Run | Mouse = Look | G = Fly/Walk | L = Toggle Shadows | 1–5 = Jump</small>
     <div id="status">Loading 3D engine...</div>
   </div>
 
@@ -65,7 +65,6 @@
     const overlay = document.getElementById('overlay');
     const hud = document.getElementById('hud');
 
-    // Exact viewpoints mapped from Walkable_Disney_V3.blend coordinates
     const SPOTS = [
       { name: 'Town Square', pos: [1.2, 14.5, 182.0], yaw: 0, pitch: 0.02, fly: false },
       { name: 'Mid Main Street', pos: [1.2, 15.2, 105.0], yaw: 0, pitch: 0.03, fly: false },
@@ -82,42 +81,42 @@
       const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xa6c8e6);
-      scene.fog = new THREE.FogExp2(0xa6c8e6, 0.00045);
+      scene.background = new THREE.Color(0x9ec5e6);
+      scene.fog = new THREE.FogExp2(0x9ec5e6, 0.0006);
 
-      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 4000);
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 2200);
       camera.rotation.order = 'YXZ';
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(1); // Locked 1x pixel ratio for smooth 60 FPS on laptops
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.15;
+      renderer.toneMappingExposure = 1.05;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       document.body.appendChild(renderer.domElement);
 
-      // Soft daylight environment so PBR materials never render black
+      // Balanced studio/sky fill so shadowed facades keep depth instead of washing out
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.65;
+      scene.environmentIntensity = 0.35;
 
-      const hemiLight = new THREE.HemisphereLight(0xdceeff, 0x8b7d6b, 1.1);
+      const hemiLight = new THREE.HemisphereLight(0xdceeff, 0x5c4f42, 0.75);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xfff6e8, 2.2);
-      sunLight.position.set(160, 280, 120);
+      const sunLight = new THREE.DirectionalLight(0xfff3de, 2.6);
+      sunLight.position.set(140, 260, 110);
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.set(2048, 2048);
-      sunLight.shadow.camera.near = 10;
-      sunLight.shadow.camera.far = 1200;
-      const d = 420;
+      sunLight.shadow.camera.near = 20;
+      sunLight.shadow.camera.far = 900;
+      const d = 260;
       sunLight.shadow.camera.left = -d;
       sunLight.shadow.camera.right = d;
       sunLight.shadow.camera.top = d;
       sunLight.shadow.camera.bottom = -d;
-      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.bias = -0.0004;
       scene.add(sunLight);
 
       const controls = new PointerLockControls(camera, document.body);
@@ -175,6 +174,11 @@
         if (e.code === 'Space') e.preventDefault();
         keys[e.code] = true;
         if (e.code === 'KeyG') flyMode = !flyMode;
+        if (e.code === 'KeyL') {
+          renderer.shadowMap.enabled = !renderer.shadowMap.enabled;
+          sunLight.castShadow = renderer.shadowMap.enabled;
+          scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
+        }
         if (e.code >= 'Digit1' && e.code <= 'Digit5') {
           goToSpot(Number(e.code.replace('Digit', '')) - 1);
         }
@@ -186,14 +190,14 @@
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
 
-      const walkMeshes = [];
+      // Only raycast against ground & hero meshes so frame rate stays fast
+      const groundMeshes = [];
       const wallMeshes = [];
 
       statusEl.textContent = 'Downloading walkable_disney.glb...';
       loader.load(
         './walkable_disney.glb',
         (gltf) => {
-          // Load specifically Scene 03 ("Magic Kingdom architectural development") if multiple scenes exist
           const targetScene = gltf.scenes.find((s) => s.name.includes('03')) || gltf.scene;
 
           targetScene.traverse((child) => {
@@ -202,17 +206,29 @@
               return;
             }
             if (child.isMesh) {
-              child.castShadow = true;
+              child.frustumCulled = true;
+              const n = child.name.toLowerCase();
+              const isHero = !n.startsWith('mapped building');
+
+              // Cast shadows only from hero architecture & trees for sharp performance
+              child.castShadow = isHero;
               child.receiveShadow = true;
+
               if (child.material) {
-                child.material.side = THREE.DoubleSide;
+                // Single-sided rendering cuts GPU work in half
+                child.material.side = THREE.FrontSide;
                 child.material.needsUpdate = true;
               }
-              const n = child.name.toLowerCase();
-              if (n.includes('wall') || n.includes('storefront') || n.includes('castle')) {
+
+              if (n.includes('usgs') || n.includes('asphalt') || n.includes('sidewalk') ||
+                  n.includes('pavement') || n.includes('footpath') || n.includes('road') ||
+                  n.includes('plaza') || n.includes('castle') || n.includes('grass')) {
+                groundMeshes.push(child);
+              }
+              if (isHero && (n.includes('wall') || n.includes('storefront') || n.includes('castle') ||
+                  n.includes('cream') || n.includes('brick') || n.includes('ivory') || n.includes('slate'))) {
                 wallMeshes.push(child);
               }
-              walkMeshes.push(child);
             }
           });
 
@@ -240,11 +256,13 @@
       const downRay = new THREE.Raycaster();
       const wallRay = new THREE.Raycaster();
       const clock = new THREE.Clock();
+      let frameCount = 0;
 
       function animate() {
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.1);
         const speed = keys['ShiftLeft'] ? 22.0 : 7.5;
+        frameCount++;
 
         camera.rotation.order = 'YXZ';
         camera.rotation.z = 0;
@@ -258,16 +276,17 @@
           if (keys['KeyA'] || keys['ArrowLeft']) controls.moveRight(-speed * delta);
           if (keys['KeyD'] || keys['ArrowRight']) controls.moveRight(speed * delta);
 
+          const moved = (camera.position.x !== prevX || camera.position.z !== prevZ);
+
           if (flyMode) {
             if (keys['KeyR'] || keys['Space']) camera.position.y += speed * delta;
             if (keys['KeyF']) camera.position.y -= speed * delta;
-          } else if (walkMeshes.length > 0) {
-            // Simple wall collision check at chest height
+          } else if (moved && groundMeshes.length > 0) {
             const moveVec = new THREE.Vector3(camera.position.x - prevX, 0, camera.position.z - prevZ);
             const dist = moveVec.length();
             if (dist > 0.001 && wallMeshes.length > 0) {
               wallRay.set(new THREE.Vector3(prevX, camera.position.y - 0.5, prevZ), moveVec.normalize());
-              wallRay.far = dist + 0.6;
+              wallRay.far = dist + 0.55;
               const wallHits = wallRay.intersectObjects(wallMeshes, false);
               if (wallHits.length > 0) {
                 camera.position.x = prevX;
@@ -275,18 +294,20 @@
               }
             }
 
-            // Keep feet planted 1.75m above the ground mesh
+            // Only run ground raycast when moving
             downRay.set(new THREE.Vector3(camera.position.x, camera.position.y + 3.0, camera.position.z), new THREE.Vector3(0, -1, 0));
             downRay.far = 15.0;
-            const groundHits = downRay.intersectObjects(walkMeshes, false);
+            const groundHits = downRay.intersectObjects(groundMeshes, false);
             if (groundHits.length > 0) {
               const targetY = groundHits[0].point.y + 1.75;
-              camera.position.y += (targetY - camera.position.y) * 0.25;
+              camera.position.y += (targetY - camera.position.y) * 0.35;
             }
           }
         }
 
-        hud.textContent = `Mode: ${flyMode ? 'FLY (R/F Up/Down)' : 'WALK'} [Press G] | Pos: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
+        if (frameCount % 6 === 0) {
+          hud.textContent = `Mode: ${flyMode ? 'FLY (R/F)' : 'WALK'} [G] | Shadows [L] | Pos: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
+        }
         renderer.render(scene, camera);
       }
       animate();
