@@ -2,31 +2,59 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Walk the Magic - 3D Magic Kingdom Walkthrough</title>
+  <title>Walk the Magic — Interactive 3D Magic Kingdom</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #9ec5e5; font-family: system-ui, -apple-system, sans-serif; }
-    #overlay {
-      position: absolute; inset: 0; background: rgba(12, 18, 28, 0.78); color: white;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      cursor: pointer; z-index: 20; text-align: center; padding: 20px; backdrop-filter: blur(4px);
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #9ec5e5; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #landing {
+      position: fixed; inset: 0; z-index: 30;
+      background: linear-gradient(135deg, rgba(10, 18, 32, 0.92), rgba(22, 42, 74, 0.88));
+      color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; backdrop-filter: blur(8px);
     }
-    #overlay h1 { margin: 0 0 8px; font-size: 2.6rem; letter-spacing: 0.5px; }
-    #overlay p { margin: 0 0 14px; font-size: 1.15rem; opacity: 0.9; }
+    .badge {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 0.6px;
+      text-transform: uppercase; margin-bottom: 14px; color: #a8d5ff;
+    }
+    #landing h1 { margin: 0 0 10px; font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -0.5px; }
+    #landing p { margin: 0 0 24px; max-width: 540px; font-size: 1.1rem; line-height: 1.5; color: #d8e6f5; }
+    #enter-btn {
+      background: #2f7df6; color: #fff; border: none; padding: 14px 32px; border-radius: 10px;
+      font-size: 1.1rem; font-weight: 700; cursor: pointer; box-shadow: 0 10px 25px rgba(47,125,246,0.4);
+      transition: transform 0.15s, background 0.15s;
+    }
+    #enter-btn:hover:not(:disabled) { background: #1d6ce0; transform: translateY(-1px); }
+    #enter-btn:disabled { background: #4a5a75; cursor: wait; box-shadow: none; }
     #status { margin-top: 16px; color: #7ef29d; font-weight: 600; font-size: 0.95rem; }
-    #nav {
-      position: fixed; top: 14px; right: 14px; display: flex; gap: 8px; flex-wrap: wrap;
-      z-index: 15; max-width: 92vw;
+    .controls-hint { margin-top: 22px; font-size: 13px; color: #9fb4cc; }
+
+    #topbar {
+      position: fixed; top: 14px; left: 14px; right: 14px; display: flex;
+      justify-content: space-between; align-items: flex-start; gap: 12px; z-index: 15; pointer-events: none;
     }
+    .brand-pill {
+      background: rgba(12, 20, 34, 0.82); color: #fff; padding: 8px 14px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18); font-weight: 700; font-size: 14px;
+      backdrop-filter: blur(6px); pointer-events: auto;
+    }
+    #nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
     .nav-btn {
-      background: rgba(15, 23, 36, 0.82); color: #fff; border: 1px solid rgba(255,255,255,0.22);
-      padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+      background: rgba(12, 20, 34, 0.82); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
       backdrop-filter: blur(6px); transition: background 0.15s;
     }
-    .nav-btn:hover { background: rgba(45, 95, 180, 0.9); }
+    .nav-btn:hover, .nav-btn.active { background: #2f7df6; border-color: #6ea8ff; }
+
     #hud {
-      position: fixed; bottom: 12px; left: 12px; background: rgba(15, 23, 36, 0.8);
-      color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 12px;
-      pointer-events: none; z-index: 15; font-family: monospace;
+      position: fixed; bottom: 14px; left: 14px; background: rgba(12, 20, 34, 0.82);
+      color: #e6f0fa; padding: 8px 12px; border-radius: 8px; font-size: 12px;
+      pointer-events: none; z-index: 15; font-family: monospace; border: 1px solid rgba(255,255,255,0.15);
+    }
+    #radar {
+      position: fixed; bottom: 14px; right: 14px; width: 150px; height: 150px;
+      background: rgba(12, 20, 34, 0.85); border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 50%; z-index: 15; pointer-events: none; backdrop-filter: blur(4px);
     }
   </style>
   <script>
@@ -43,28 +71,49 @@
   </script>
 </head>
 <body>
-  <div id="overlay">
+  <div id="landing">
+    <div class="badge">Open Now · Full Park 3D Walkthrough</div>
     <h1>Walk the Magic</h1>
-    <p>Click anywhere to enter Main Street, U.S.A.</p>
-    <small>WASD = Walk | Shift = Sprint | Mouse = Look | G = Fly/Walk | R/F = Up/Down | 1–6 = Jump</small>
-    <div id="status">Loading 3D engine...</div>
+    <p>Explore all six lands of Magic Kingdom at street level—from Town Square and Main Street, U.S.A. to Cinderella Castle, Adventureland, Frontierland, Fantasyland, and Tomorrowland.</p>
+    <button id="enter-btn" disabled>Loading Park...</button>
+    <div id="status">Initializing 3D engine...</div>
+    <div class="controls-hint">WASD = Walk · Shift = Sprint · Mouse = Look · G = Toggle Fly/Walk · 1–8 = Jump Lands · ESC = Pause</div>
   </div>
 
-  <div id="nav">
-    <button class="nav-btn" data-spot="0">1. Main Street</button>
-    <button class="nav-btn" data-spot="1">2. Central Hub</button>
-    <button class="nav-btn" data-spot="2">3. Adventureland</button>
-    <button class="nav-btn" data-spot="3">4. Frontierland</button>
-    <button class="nav-btn" data-spot="4">5. Fantasyland</button>
-    <button class="nav-btn" data-spot="5">6. Tomorrowland</button>
+  <div id="topbar">
+    <div class="brand-pill">Walk the Magic</div>
+    <div id="nav">
+      <button class="nav-btn active" data-spot="0">1. Town Square</button>
+      <button class="nav-btn" data-spot="1">2. Main Street</button>
+      <button class="nav-btn" data-spot="2">3. Central Hub</button>
+      <button class="nav-btn" data-spot="3">4. Castle Forecourt</button>
+      <button class="nav-btn" data-spot="4">5. Adventureland</button>
+      <button class="nav-btn" data-spot="5">6. Frontierland</button>
+      <button class="nav-btn" data-spot="6">7. Fantasyland</button>
+      <button class="nav-btn" data-spot="7">8. Tomorrowland</button>
+    </div>
   </div>
 
-  <div id="hud">Loading park...</div>
+  <div id="hud">60 FPS · Loading...</div>
+  <canvas id="radar" width="150" height="150"></canvas>
 
   <script type="module">
     const statusEl = document.getElementById('status');
-    const overlay = document.getElementById('overlay');
+    const landing = document.getElementById('landing');
+    const enterBtn = document.getElementById('enter-btn');
     const hud = document.getElementById('hud');
+    const radarCtx = document.getElementById('radar').getContext('2d');
+
+    const SPOTS = [
+      { name: 'Town Square', pos: [1.2, 14.3, 182.0], yaw: 0 },
+      { name: 'Main Street', pos: [1.2, 14.8, 105.0], yaw: 0 },
+      { name: 'Central Hub', pos: [1.5, 15.2, 24.0], yaw: 0 },
+      { name: 'Castle Forecourt', pos: [2.0, 15.5, -55.0], yaw: 0 },
+      { name: 'Adventureland', pos: [-95.0, 14.5, 18.0], yaw: 1.4 },
+      { name: 'Frontierland', pos: [-185.0, 14.5, -75.0], yaw: 1.2 },
+      { name: 'Fantasyland', pos: [12.0, 15.0, -155.0], yaw: 3.14 },
+      { name: 'Tomorrowland', pos: [125.0, 14.5, -15.0], yaw: -1.5 }
+    ];
 
     try {
       const THREE = await import('three');
@@ -75,7 +124,7 @@
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec5e5);
-      scene.fog = new THREE.FogExp2(0x9ec5e5, 0.00055);
+      scene.fog = new THREE.FogExp2(0x9ec5e5, 0.0005);
 
       const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 2500);
       camera.rotation.order = 'YXZ';
@@ -85,7 +134,7 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.1;
+      renderer.toneMappingExposure = 1.12;
       document.body.appendChild(renderer.domElement);
 
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -105,32 +154,19 @@
       const downRay = new THREE.Raycaster();
       const wallRay = new THREE.Raycaster();
 
-      // Street-level coordinates directly on the open walkways
-      const LAND_SPOTS = [
-        { name: 'Main Street', pos: [1.2, 14.3, 180.0], yaw: 0 },
-        { name: 'Central Hub', pos: [1.5, 15.2, 25.0], yaw: 0 },
-        { name: 'Adventureland', pos: [-95.0, 14.5, 18.0], yaw: 1.4 },
-        { name: 'Frontierland', pos: [-185.0, 14.5, -75.0], yaw: 1.2 },
-        { name: 'Fantasyland', pos: [12.0, 15.0, -155.0], yaw: 3.14 },
-        { name: 'Tomorrowland', pos: [125.0, 14.5, -15.0], yaw: -1.5 }
-      ];
-
       function snapToStreet(x, z, fallbackY) {
         if (walkMeshes.length === 0) return fallbackY;
-        // Cast ray starting from 6m above street level (below rooftops) so we never land on a roof
         downRay.set(new THREE.Vector3(x, fallbackY + 4.5, z), new THREE.Vector3(0, -1, 0));
         downRay.far = 12.0;
         const hits = downRay.intersectObjects(walkMeshes, false);
-        if (hits.length > 0) {
-          return hits[0].point.y + 1.75;
-        }
-        return fallbackY;
+        return hits.length > 0 ? hits[0].point.y + 1.75 : fallbackY;
       }
 
       function goToSpot(index) {
-        const s = LAND_SPOTS[index];
+        const s = SPOTS[index];
         if (!s) return;
         flyMode = false;
+        document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === index));
         const ty = snapToStreet(s.pos[0], s.pos[2], s.pos[1]);
         camera.position.set(s.pos[0], ty, s.pos[2]);
         camera.rotation.order = 'YXZ';
@@ -142,26 +178,27 @@
           e.stopPropagation();
           goToSpot(Number(btn.dataset.spot));
           entered = true;
-          overlay.style.display = 'none';
+          landing.style.display = 'none';
           try { controls.lock(); } catch (err) {}
         });
       });
 
-      overlay.addEventListener('click', () => {
+      enterBtn.addEventListener('click', () => {
         entered = true;
-        overlay.style.display = 'none';
+        landing.style.display = 'none';
         camera.rotation.z = 0;
         try { controls.lock(); } catch (e) {}
       });
 
       controls.addEventListener('unlock', () => {
         entered = false;
-        overlay.style.display = 'flex';
+        landing.style.display = 'flex';
+        enterBtn.textContent = 'Resume Walking';
       });
 
       let isDragging = false;
       window.addEventListener('mousedown', (e) => {
-        if (e.target.closest('#nav')) return;
+        if (e.target.closest('#topbar') || e.target.closest('#landing')) return;
         if (entered && !controls.isLocked) isDragging = true;
       });
       window.addEventListener('mouseup', () => { isDragging = false; });
@@ -179,7 +216,7 @@
         if (e.code === 'Space') e.preventDefault();
         keys[e.code] = true;
         if (e.code === 'KeyG') flyMode = !flyMode;
-        if (e.code >= 'Digit1' && e.code <= 'Digit6') {
+        if (e.code >= 'Digit1' && e.code <= 'Digit8') {
           goToSpot(Number(e.code.replace('Digit', '')) - 1);
         }
       });
@@ -190,16 +227,14 @@
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
 
-      statusEl.textContent = 'Downloading walkable_disney.glb...';
+      statusEl.textContent = 'Downloading Magic Kingdom 3D world...';
       loader.load(
         './walkable_disney.glb',
         (gltf) => {
           const targetScene = gltf.scenes.find((s) => s.name.includes('03')) || gltf.scene;
-
           targetScene.traverse((child) => {
             if (child.isMesh) {
               const n = child.name.toLowerCase();
-              // Hide wavy Blosm terrain hills that poke up through Main Street
               if (n.includes('terrain') && !n.includes('usgs')) {
                 child.visible = false;
                 return;
@@ -216,12 +251,12 @@
               }
             }
           });
-
           scene.add(targetScene);
           targetScene.updateMatrixWorld(true);
-
           goToSpot(0);
-          statusEl.textContent = 'Ready! Click anywhere to walk Main Street.';
+          statusEl.textContent = 'Park loaded and ready!';
+          enterBtn.disabled = false;
+          enterBtn.textContent = 'Enter the Park';
         },
         (xhr) => {
           if (xhr.total) {
@@ -238,10 +273,40 @@
         }
       );
 
+      function drawRadar() {
+        const w = 150, h = 150, cx = 75, cy = 75, scale = 0.28;
+        radarCtx.clearRect(0, 0, w, h);
+        // Plot land markers relative to Hub (0,0)
+        SPOTS.forEach((s) => {
+          const rx = cx + s.pos[0] * scale;
+          const ry = cy + s.pos[2] * scale;
+          radarCtx.fillStyle = 'rgba(255,255,255,0.45)';
+          radarCtx.beginPath();
+          radarCtx.arc(rx, ry, 3, 0, Math.PI * 2);
+          radarCtx.fill();
+        });
+        // Player dot & facing cone
+        const px = Math.max(10, Math.min(140, cx + camera.position.x * scale));
+        const py = Math.max(10, Math.min(140, cy + camera.position.z * scale));
+        radarCtx.save();
+        radarCtx.translate(px, py);
+        radarCtx.rotate(-camera.rotation.y);
+        radarCtx.fillStyle = 'rgba(110, 168, 255, 0.35)';
+        radarCtx.beginPath();
+        radarCtx.moveTo(0, 0);
+        radarCtx.lineTo(-10, -22);
+        radarCtx.lineTo(10, -22);
+        radarCtx.closePath();
+        radarCtx.fill();
+        radarCtx.fillStyle = '#4da3ff';
+        radarCtx.beginPath();
+        radarCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        radarCtx.fill();
+        radarCtx.restore();
+      }
+
       const clock = new THREE.Clock();
-      let fpsFrames = 0;
-      let fpsTime = 0;
-      let currentFps = 60;
+      let fpsFrames = 0, fpsTime = 0, currentFps = 60;
 
       function animate() {
         requestAnimationFrame(animate);
@@ -274,7 +339,6 @@
             if (keys['KeyR'] || keys['Space']) camera.position.y += speed * delta;
             if (keys['KeyF']) camera.position.y -= speed * delta;
           } else if (moved && walkMeshes.length > 0) {
-            // Wall collision check
             const moveVec = new THREE.Vector3(camera.position.x - prevX, 0, camera.position.z - prevZ);
             const dist = moveVec.length();
             if (dist > 0.001 && wallMeshes.length > 0) {
@@ -287,7 +351,6 @@
               }
             }
 
-            // Ground height check
             downRay.set(new THREE.Vector3(camera.position.x, camera.position.y + 2.5, camera.position.z), new THREE.Vector3(0, -1, 0));
             downRay.far = 10.0;
             const hits = downRay.intersectObjects(walkMeshes, false);
@@ -298,7 +361,8 @@
           }
         }
 
-        hud.textContent = `${currentFps} FPS | Mode: ${flyMode ? 'FLY (R/F)' : 'WALK'} [G] | Pos: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
+        drawRadar();
+        hud.textContent = `${currentFps} FPS · ${flyMode ? 'FLY (R/F)' : 'WALK'} [G] · Pos: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
         renderer.render(scene, camera);
       }
       animate();
